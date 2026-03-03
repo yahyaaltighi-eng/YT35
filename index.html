@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة السيادة الإدارية</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;700;900&family=Tajawal:wght@300;400;700&family=Almarai:wght@300;400;700;800&family=Readex+Pro:wght@200;400;700&family=Aref+Ruqaa:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(30, 41, 59, 0.5); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 10px; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; overflow: visible !important; }
+            .print-container { padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { 
+          Printer, Edit3, Image: ImageIcon, Upload, Trash2, 
+          Settings2, Type, Layout, Save, FolderOpen, Plus, FileText,
+          AlignRight, AlignCenter, AlignLeft, AlignJustify, Bold, Italic, Underline,
+          QrCode, CheckCircle, Sparkles, Minus, Download, Frame, Camera,
+          ChevronRight, ChevronLeft, FilePlus
+        } = lucide;
+
+        // --- User Code Start ---
+        const A4_WIDTH_MM = 210;
+        const A4_HEIGHT_MM = 297;
+        const A4_PIXEL_WIDTH = 794; 
+        const CURRENT_YEAR = new Date().getFullYear();
+
+        const DEFAULT_PAGE_CONTENT = '<div style="text-align: right;"><b>نحيل إليكم صورة من قرار معالي السيد/ وزير التعليم التقني والفني رقم ( 345 ) لسنة 2025 م بشأن شروط قبول الطلاب بالمعاهد الفنية المتوسطة للعام الدراسي 2025 - 2026 م .</b><br><br>نأمل منكم الاطلاع والتعميم على كافة الجهات التابعة لكم.</div>';
+
+        const DEFAULT_DATA = {
+          headerRight1: 'دولة ليبيا',
+          headerRight2: 'وزارة التربية والتعليم',
+          headerRight3: 'مراقبة التربية والتعليم سلوق',
+          headerLeft1: 'STATE OF LIBYA',
+          headerLeft2: 'MINISTRY OF EDUCATION',
+          headerLeft3: 'Suluq Office Of Education',
+          mainLogo: '', 
+          signatureImg: '',
+          date: `02 / 03 / ${CURRENT_YEAR} م`,
+          refNum: `م.ت.س / 1 / ${CURRENT_YEAR}`,
+          addressee: 'السادة المحترمين / مدراء مكاتب المعاهد الفنية المتوسطة بالمناطق',
+          greeting: 'بعد التحية ،،،',
+          pages: [DEFAULT_PAGE_CONTENT],
+          closing: 'تفضلوا بالاستلام وذلك لوضع القرار موضع التنفيذ',
+          signatorName: 'أ. صلاح الدين سلامة السائح',
+          signatorTitle: 'مدير إدارة المعاهد الفنية المتوسطة',
+          ccList: 'السيد المحترم / رئيس قسم شؤون المعاهد\nالسيد المحترم / رئيس قسم المتابعة وتقييم الأداء\nالملف الدوري العام\nم.أمال الجواب',
+          footerRight: 'هاتف: 218923304033\nهاتف: 218911947794',
+          footerCenter: 'الموقع الإلكتروني : www.tve.gov.ly\nالبريد الإلكتروني : info@tve.gov.ly',
+          footerLeft: 'سلوق - ليبيا\nSuluq - Libya',
+        };
+
+        const DEFAULT_SETTINGS = {
+          fonts: {
+            header: 'Cairo',
+            title: 'Cairo',
+            body: 'Amiri',
+            sign: 'Cairo',
+            cc: 'Tajawal',
+            footer: 'Cairo'
+          },
+          sizes: {
+            header: 18,
+            title: 24,
+            body: 22,
+            signName: 22,
+            signTitle: 18,
+            cc: 11,
+            footer: 11
+          },
+          lineHeight: 1.8, 
+          watermarkOpacity: 4,
+          showQR: true,
+          frameStyle: 1, 
+          offsets: {
+            headerRight: 0, headerLeft: 0, dateRef: 0, content: 0, signature: 0, cc: 0, footer: 0
+          },
+          formatting: {
+            addressee: { bold: true, italic: false, align: 'center' },
+            signatorName: { bold: true, italic: false, align: 'center' },
+            signatorTitle: { bold: true, italic: false, align: 'center' },
+            ccList: { bold: true, italic: false, align: 'right' },
+            footer: { bold: true, italic: false }
+          }
+        };
+
+        const FONTS_LIST = [
+          { id: 'Amiri', name: 'الأميري (رسمي)' },
+          { id: 'Cairo', name: 'كايرو (عصري)' },
+          { id: 'Tajawal', name: 'تجوال (دقيق)' },
+          { id: 'Almarai', name: 'المراعي (هندسي)' },
+          { id: 'Readex Pro', name: 'ريدكس برو (حكومي)' },
+          { id: 'Aref Ruqaa', name: 'عارف رقعة (توقيع)' },
+          { id: 'Noto Naskh Arabic', name: 'نوتو نسخ (مطبعي)' },
+        ];
+
+        const getFontFamily = (fontName) => {
+          const sansFonts = ['Cairo', 'Tajawal', 'Almarai', 'Readex Pro'];
+          return `"${fontName}", ${sansFonts.includes(fontName) ? 'sans-serif' : 'serif'}`;
+        };
+
+        const RichTextEditor = ({ value, onChange, dir = "rtl" }) => {
+          const editorRef = useRef(null);
+          useEffect(() => {
+            if (editorRef.current && (value || '') !== editorRef.current.innerHTML) {
+              editorRef.current.innerHTML = value || '';
+            }
+          }, [value]);
+          const execCmd = (command, arg = null) => {
+            document.execCommand(command, false, arg);
+            editorRef.current.focus();
+            onChange(editorRef.current.innerHTML);
+          };
+          return (
+            <div className="border border-slate-700/50 rounded-lg overflow-hidden bg-slate-800/80 shadow-inner">
+              <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-900 border-b border-slate-700/50">
+                <button onClick={() => execCmd('bold')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><Bold size={14} /></button>
+                <button onClick={() => execCmd('italic')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><Italic size={14} /></button>
+                <button onClick={() => execCmd('underline')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><Underline size={14} /></button>
+                <div className="w-[1px] h-4 bg-slate-700 mx-1"></div>
+                <button onClick={() => execCmd('justifyRight')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><AlignRight size={14} /></button>
+                <button onClick={() => execCmd('justifyCenter')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><AlignCenter size={14} /></button>
+                <button onClick={() => execCmd('justifyLeft')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><AlignLeft size={14} /></button>
+                <button onClick={() => execCmd('justifyFull')} className="p-1.5 rounded text-slate-400 hover:text-amber-400 transition-colors"><AlignJustify size={14} /></button>
+              </div>
+              <div ref={editorRef} contentEditable onInput={() => onChange(editorRef.current.innerHTML)} onBlur={() => onChange(editorRef.current.innerHTML)} className="w-full p-4 min-h-[120px] outline-none text-[14px] text-slate-100 font-cairo leading-relaxed" style={{ direction: dir }} />
+            </div>
+          );
+        };
+
+        const SmartInput = ({ label, name, value, onChange, as='input', rows, nudgeKey, formattingKey, sizeKey, settings, onSettingChange }) => {
+          const currentFmt = settings?.formatting?.[formattingKey] || {};
+          const currentNudge = settings?.offsets?.[nudgeKey] || 0;
+          const currentSize = settings?.sizes?.[sizeKey] || 14;
+
+          return (
+            <div className="mb-4 bg-slate-800/30 p-3 rounded-xl border border-slate-700/30">
+              <div className="flex flex-wrap justify-between items-center mb-2 gap-2">
+                <label className="block text-[11px] font-bold text-amber-500 uppercase tracking-wider">{label}</label>
+                <div className="flex flex-wrap gap-2 items-center">
+                  {sizeKey && (
+                     <div className="flex gap-1 bg-slate-900 rounded-lg p-0.5 border border-slate-700" title="حجم الخط">
+                       <button onClick={()=>onSettingChange('sizes', { ...(settings.sizes||{}), [sizeKey]: Math.max(8, currentSize - 1) })} className="px-2 text-slate-400 hover:text-amber-400 font-bold">-</button>
+                       <span className="text-[10px] text-white self-center w-3 text-center">{currentSize}</span>
+                       <button onClick={()=>onSettingChange('sizes', { ...(settings.sizes||{}), [sizeKey]: currentSize + 1 })} className="px-2 text-slate-400 hover:text-amber-400 font-bold">+</button>
+                     </div>
+                  )}
+                  {formattingKey && (
+                    <div className="flex gap-1 bg-slate-900 rounded-lg p-0.5 border border-slate-700">
+                      <button onClick={()=>onSettingChange('formatting', { ...(settings.formatting||{}), [formattingKey]: { ...currentFmt, bold: !currentFmt.bold } })} className={`p-1.5 rounded ${currentFmt.bold ? 'bg-amber-500 text-slate-900' : 'text-slate-400 hover:text-amber-400'}`}><Bold size={12}/></button>
+                      <button onClick={()=>onSettingChange('formatting', { ...(settings.formatting||{}), [formattingKey]: { ...currentFmt, italic: !currentFmt.italic } })} className={`p-1.5 rounded ${currentFmt.italic ? 'bg-amber-500 text-slate-900' : 'text-slate-400 hover:text-amber-400'}`}><Italic size={12}/></button>
+                      {currentFmt.align !== undefined && (
+                        <>
+                          <div className="w-[1px] bg-slate-700 mx-0.5"></div>
+                          <button onClick={()=>onSettingChange('formatting', { ...(settings.formatting||{}), [formattingKey]: { ...currentFmt, align: 'right' } })} className={`p-1.5 rounded ${currentFmt.align==='right' ? 'bg-amber-500 text-slate-900' : 'text-slate-400 hover:text-amber-400'}`}><AlignRight size={12}/></button>
+                          <button onClick={()=>onSettingChange('formatting', { ...(settings.formatting||{}), [formattingKey]: { ...currentFmt, align: 'center' } })} className={`p-1.5 rounded ${currentFmt.align==='center' ? 'bg-amber-500 text-slate-900' : 'text-slate-400 hover:text-amber-400'}`}><AlignCenter size={12}/></button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {nudgeKey && (
+                    <div className="flex gap-1 bg-slate-900 rounded-lg p-0.5 border border-slate-700" title="إزاحة النص">
+                      <button onClick={()=>onSettingChange('offsets', { ...(settings.offsets||{}), [nudgeKey]: currentNudge - 5 })} className="p-1.5 text-slate-400 hover:text-amber-400"><ChevronRight size={14}/></button>
+                      <button onClick={()=>onSettingChange('offsets', { ...(settings.offsets||{}), [nudgeKey]: currentNudge + 5 })} className="p-1.5 text-slate-400 hover:text-amber-400"><ChevronLeft size={14}/></button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {as === 'textarea' ? (
+                <textarea name={name} value={value || ''} onChange={onChange} rows={rows || 2} className="w-full px-3 py-2 border border-slate-700/50 rounded-lg shadow-inner focus:outline-none focus:border-amber-500 bg-slate-900/50 text-[13px] text-white resize-y" />
+              ) : (
+                <input type="text" name={name} value={value || ''} onChange={onChange} className="w-full px-3 py-2 border border-slate-700/50 rounded-lg shadow-inner focus:outline-none focus:border-amber-500 bg-slate-900/50 text-[13px] text-white" />
+              )}
+            </div>
+          );
+        };
+
+        const FrameEngine = ({ styleType }) => {
+          const goldGradient = <linearGradient id="goldG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#c5a059" /><stop offset="50%" stopColor="#ffd700" /><stop offset="100%" stopColor="#996515" /></linearGradient>;
+          
+          if (styleType === 1) return ( 
+            <svg className="absolute inset-0 pointer-events-none z-0" width="100%" height="100%" viewBox="0 0 210 297" preserveAspectRatio="none">
+              <defs>{goldGradient}</defs>
+              <path d="M 8 8 L 81 8 A 24 24 0 0 0 129 8 L 202 8 L 202 289 L 8 289 Z" fill="none" stroke="#a37c35" strokeWidth="0.4" />
+              <path d="M 10 10 L 83 10 A 22 22 0 0 0 127 10 L 200 10 L 200 287 L 10 287 Z" fill="none" stroke="url(#goldG)" strokeWidth="2.5" />
+              <path d="M 10 10 L 83 10 A 22 22 0 0 0 127 10 L 200 10 L 200 287 L 10 287 Z" fill="none" stroke="#5c3a05" strokeWidth="2.5" strokeDasharray="3 2" opacity="0.5" />
+              <path d="M 12 12 L 85 12 A 20 20 0 0 0 125 12 L 198 12 L 198 285 L 12 285 Z" fill="none" stroke="#a37c35" strokeWidth="0.4" />
+            </svg>
+          );
+          return null;
+        };
+
+        const App = () => {
+          const [data, setData] = useState(DEFAULT_DATA);
+          const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+          const [activeTab, setActiveTab] = useState('data');
+          const [activePageIndex, setActivePageIndex] = useState(0);
+          const [showSavedMsg, setShowSavedMsg] = useState(false);
+          const [pdfRefInput, setPdfRefInput] = useState('');
+
+          const handleDataChangeDirect = (key, val) => setData(prev => ({ ...prev, [key]: val }));
+          const handleSettingChange = (key, val) => setSettings(prev => ({ ...prev, [key]: val }));
+          const handlePageContentChange = (content) => {
+            const newPages = [...(data.pages || [DEFAULT_PAGE_CONTENT])];
+            newPages[activePageIndex] = content;
+            handleDataChangeDirect('pages', newPages);
+          };
+          const addPage = () => {
+            const newPages = [...(data.pages || []), DEFAULT_PAGE_CONTENT];
+            setData(prev => ({ ...prev, pages: newPages }));
+            setActivePageIndex(newPages.length - 1);
+          };
+          const removePage = (idx) => {
+            if (data.pages.length <= 1) return;
+            const newPages = data.pages.filter((_, i) => i !== idx);
+            setData(prev => ({ ...prev, pages: newPages }));
+            setActivePageIndex(Math.max(0, idx - 1));
+          };
+          const generateSequentialRef = () => {
+            const num = Math.floor(Math.random() * 1000) + 1;
+            handleDataChangeDirect('refNum', `م.ت.س / ${num} / ${CURRENT_YEAR}`);
+          };
+          const handleImageUpload = (e, key) => {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onloadend = () => handleDataChangeDirect(key, reader.result);
+              reader.readAsDataURL(file);
+            }
+          };
+          const handlePdfUpload = (e) => {
+            alert('تم إرفاق ملف PDF بنجاح (محاكاة)');
+          };
+          const saveDocument = () => {
+            setShowSavedMsg(true);
+            setTimeout(() => setShowSavedMsg(false), 2000);
+          };
+
+          const customStyles = `
+            .page-a4 {
+              width: ${A4_PIXEL_WIDTH}px;
+              height: 1123px;
+              background: white;
+              margin: 0 auto;
+              position: relative;
+              box-shadow: 0 0 40px rgba(0,0,0,0.15);
+              overflow: hidden;
+              padding: 20mm;
+              display: flex;
+              flex-direction: column;
+            }
+            .font-cairo { font-family: 'Cairo', sans-serif; }
+            .font-amiri { font-family: 'Amiri', serif; }
+          `;
+
+          return (
+            <div className="flex h-screen overflow-hidden font-cairo bg-slate-950 text-slate-200" dir="rtl">
+              <style>{customStyles}</style>
+
+              <div className="w-[380px] lg:w-[460px] bg-slate-900/95 backdrop-blur-2xl border-l border-slate-700/50 shadow-[0_0_50px_rgba(0,0,0,0.5)] flex flex-col no-print z-20 shrink-0 relative">
+                <div className="p-5 bg-gradient-to-b from-slate-800 to-slate-900/80 flex items-center justify-between border-b border-amber-500/20">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-[0_0_15px_rgba(245,158,11,0.4)]">
+                      <Sparkles size={20} className="text-slate-900" />
+                    </div>
+                    <div>
+                      <h1 className="font-black text-[18px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-500">منظومة السيادة الإدارية</h1>
+                      <p className="text-[10px] text-slate-400 font-bold tracking-widest uppercase">V14 The Immortal Engine</p>
+                    </div>
+                  </div>
+                  {showSavedMsg && <div className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 animate-pulse"><CheckCircle size={12}/> حفظ</div>}
+                </div>
+
+                <div className="flex p-2 bg-slate-900/50 gap-1 border-b border-slate-800 shrink-0 overflow-x-auto custom-scrollbar">
+                  {[
+                    { id: 'data', icon: Edit3, label: 'البيانات' },
+                    { id: 'design', icon: Layout, label: 'التصميم' },
+                    { id: 'frames', icon: Frame, label: 'الإطارات' },
+                    { id: 'archive', icon: FolderOpen, label: 'الأرشيف' }
+                  ].map(tab => (
+                    <button key={tab.id} className={`flex-1 min-w-[70px] py-2 rounded-lg flex flex-col items-center justify-center gap-1 transition-all ${activeTab === tab.id ? 'bg-amber-500 text-slate-900 shadow-lg font-black' : 'text-slate-400 hover:bg-slate-700 hover:text-white'}`} onClick={() => setActiveTab(tab.id)}>
+                      <tab.icon size={14}/> <span className="text-[10px]">{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-6">
+                  {activeTab === 'data' && (
+                     <div className="space-y-6 animate-in fade-in duration-300">
+                        <div className="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 relative">
+                           <div className="absolute -top-3 left-4 bg-slate-900 px-2 text-[10px] font-bold text-amber-500 border border-slate-700 rounded-full">الترويسة & التاريخ</div>
+                           <div className="grid grid-cols-2 gap-4 mt-2">
+                             <div>
+                               <label className="block text-[11px] font-bold text-amber-500 uppercase mb-1">التاريخ</label>
+                               <input type="text" value={data.date} onChange={(e) => handleDataChangeDirect('date', e.target.value)} dir="rtl" className="w-full px-3 py-2 border border-slate-700/50 rounded-lg shadow-inner focus:outline-none focus:border-amber-500 bg-slate-900/50 text-[13px] text-white" />
+                             </div>
+                             <div>
+                               <div className="flex justify-between items-center mb-1">
+                                 <label className="block text-[11px] font-bold text-amber-500 uppercase">الإشاري</label>
+                                 <button onClick={generateSequentialRef} className="text-[9px] bg-slate-700 hover:bg-amber-500 hover:text-slate-900 text-slate-300 px-2 py-0.5 rounded-lg">تسلسل آلي</button>
+                               </div>
+                               <input type="text" value={data.refNum} onChange={(e) => handleDataChangeDirect('refNum', e.target.value)} dir="rtl" className="w-full px-3 py-2 border border-slate-700/50 rounded-lg shadow-inner focus:outline-none focus:border-amber-500 bg-slate-900/50 text-[13px] text-white font-bold" />
+                             </div>
+                           </div>
+                        </div>
+                        
+                        <div className="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 relative mt-8">
+                           <div className="absolute -top-3 left-4 bg-slate-900 px-2 text-[10px] font-bold text-amber-500 border border-slate-700 rounded-full">الرسالة والمحتوى</div>
+                           <SmartInput label="الموضوع/المخاطب" name="addressee" value={data.addressee} onChange={(e) => handleDataChangeDirect('addressee', e.target.value)} as="textarea" rows={2} formattingKey="addressee" sizeKey="title" nudgeKey="content" settings={settings} onSettingChange={handleSettingChange}/>
+                           <SmartInput label="التحية" name="greeting" value={data.greeting} onChange={(e) => handleDataChangeDirect('greeting', e.target.value)} sizeKey="body" settings={settings} onSettingChange={handleSettingChange} />
+                           <div className="mb-4 mt-4">
+                             <div className="flex justify-between items-center mb-2">
+                               <label className="block text-[11px] font-bold text-amber-500 uppercase">محتوى (الصفحة {activePageIndex + 1})</label>
+                               <div className="flex gap-1">
+                                 <button onClick={addPage} className="text-[10px] flex items-center gap-1 bg-slate-700 hover:bg-amber-500 hover:text-slate-900 px-2 py-1 rounded-lg"><Plus size={10}/> صفحة فارغة</button>
+                               </div>
+                             </div>
+                             <RichTextEditor value={(data.pages || [])[activePageIndex]} onChange={handlePageContentChange} />
+                           </div>
+                           <SmartInput label="الخاتمة" name="closing" value={data.closing} onChange={(e) => handleDataChangeDirect('closing', e.target.value)} sizeKey="body" settings={settings} onSettingChange={handleSettingChange}/>
+                        </div>
+
+                        <div className="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 relative mt-8">
+                           <div className="absolute -top-3 left-4 bg-slate-900 px-2 text-[10px] font-bold text-amber-500 border border-slate-700 rounded-full">التوقيع والنسخ</div>
+                           <SmartInput label="الاسم (المُوَقِّع)" name="signatorName" value={data.signatorName} onChange={(e) => handleDataChangeDirect('signatorName', e.target.value)} formattingKey="signatorName" sizeKey="signName" nudgeKey="signature" settings={settings} onSettingChange={handleSettingChange}/>
+                           <SmartInput label="الصفة (الوظيفة)" name="signatorTitle" value={data.signatorTitle} onChange={(e) => handleDataChangeDirect('signatorTitle', e.target.value)} formattingKey="signatorTitle" sizeKey="signTitle" settings={settings} onSettingChange={handleSettingChange}/>
+                           <SmartInput label="صورة إلى (CC)" name="ccList" value={data.ccList} onChange={(e) => handleDataChangeDirect('ccList', e.target.value)} as="textarea" rows={3} formattingKey="ccList" sizeKey="cc" nudgeKey="cc" settings={settings} onSettingChange={handleSettingChange}/>
+                        </div>
+                     </div>
+                  )}
+                  {activeTab === 'design' && (
+                    <div className="space-y-6 animate-in fade-in duration-300">
+                      <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50">
+                         <h3 className="text-[12px] font-bold text-amber-500 mb-4 pb-2 border-b border-slate-700/50 flex items-center gap-2"><Type size={16}/> هندسة الخطوط الاحترافية</h3>
+                         <div className="grid grid-cols-1 gap-4 mb-4">
+                           {[{ key: 'header', label: 'الترويسة والتاريخ' }, { key: 'title', label: 'الموضوع والمخاطب' }, { key: 'body', label: 'محتوى الرسالة' }].map(section => (
+                             <div key={section.key} className="mb-1">
+                               <label className="block text-[11px] font-bold text-slate-300 mb-1">{section.label}</label>
+                               <select value={settings?.fonts?.[section.key] || 'Cairo'} onChange={(e) => handleSettingChange('fonts', {...(settings.fonts||{}), [section.key]: e.target.value})} className="w-full px-3 py-1.5 border border-slate-700/50 rounded-lg bg-slate-900/80 text-[12px] text-amber-500 outline-none font-bold">
+                                 {FONTS_LIST.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                               </select>
+                             </div>
+                           ))}
+                         </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 bg-slate-900 border-t border-slate-800 no-print">
+                   <button onClick={() => window.print()} className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-4 rounded-xl flex items-center justify-center gap-3 shadow-[0_0_30px_rgba(245,158,11,0.3)] transition-all transform hover:scale-[1.02]">
+                     <Printer size={20}/> طباعة المراسلة الرسمية (PDF)
+                   </button>
+                </div>
+              </div>
+
+              <div className="flex-1 h-full overflow-y-auto bg-slate-800/50 p-10 flex items-start justify-center custom-scrollbar">
+                <div className="page-a4" id="print-area">
+                  <FrameEngine styleType={settings.frameStyle} />
+                  
+                  <div className="relative z-10 flex flex-col h-full w-full">
+                    <div className="flex justify-between items-start mb-8" style={{ marginTop: settings.offsets.headerRight }}>
+                      <div className="text-right space-y-1" style={{ fontFamily: getFontFamily(settings.fonts.header), fontSize: settings.sizes.header }}>
+                        <p>{data.headerRight1}</p>
+                        <p>{data.headerRight2}</p>
+                        <p>{data.headerRight3}</p>
+                      </div>
+                      <div className="w-24 h-24">
+                        {data.mainLogo && <img src={data.mainLogo} className="w-full h-full object-contain" />}
+                      </div>
+                      <div className="text-left space-y-1" style={{ fontFamily: getFontFamily(settings.fonts.header), fontSize: settings.sizes.header }}>
+                        <p>{data.headerLeft1}</p>
+                        <p>{data.headerLeft2}</p>
+                        <p>{data.headerLeft3}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-between items-center mb-10 border-b-2 border-slate-200 pb-4" style={{ marginTop: settings.offsets.dateRef }}>
+                      <div className="text-right">
+                        <p className="font-bold">التاريخ: {data.date}</p>
+                        <p className="font-bold">الإشاري: {data.refNum}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 space-y-6">
+                      <div className="text-center mb-6" style={{ fontFamily: getFontFamily(settings.fonts.title), fontSize: settings.sizes.title, fontWeight: settings.formatting.addressee.bold ? 'bold' : 'normal' }}>
+                        {data.addressee}
+                      </div>
+                      <div className="text-right mb-4" style={{ fontFamily: getFontFamily(settings.fonts.body), fontSize: settings.sizes.body }}>
+                        {data.greeting}
+                      </div>
+                      <div 
+                        className="text-right leading-relaxed" 
+                        style={{ fontFamily: getFontFamily(settings.fonts.body), fontSize: settings.sizes.body, lineHeight: settings.lineHeight }}
+                        dangerouslySetInnerHTML={{ __html: data.pages[activePageIndex] }}
+                      />
+                      <div className="text-right mt-6" style={{ fontFamily: getFontFamily(settings.fonts.body), fontSize: settings.sizes.body }}>
+                        {data.closing}
+                      </div>
+                    </div>
+
+                    <div className="mt-10 flex flex-col items-end" style={{ marginRight: settings.offsets.signature }}>
+                      <div className="text-center min-w-[200px]">
+                        <p className="font-bold" style={{ fontFamily: getFontFamily(settings.fonts.sign), fontSize: settings.sizes.signName }}>{data.signatorName}</p>
+                        <p style={{ fontFamily: getFontFamily(settings.fonts.sign), fontSize: settings.sizes.signTitle }}>{data.signatorTitle}</p>
+                        {data.signatureImg && <img src={data.signatureImg} className="h-20 object-contain mx-auto mt-2" />}
+                      </div>
+                    </div>
+
+                    <div className="mt-auto pt-10 border-t border-slate-100 flex justify-between text-[10px] text-slate-500" style={{ fontFamily: getFontFamily(settings.fonts.footer) }}>
+                      <div className="text-right whitespace-pre-line">{data.footerLeft}</div>
+                      <div className="text-center whitespace-pre-line">{data.footerCenter}</div>
+                      <div className="text-left whitespace-pre-line" dir="ltr">{data.footerRight}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
